@@ -1,0 +1,2042 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <title>lambda: Go Coverage Report</title>
+    <style>
+      body {
+        background: black;
+        color: rgb(80, 80, 80);
+      }
+      body,
+      pre,
+      #legend span {
+        font-family: Menlo, monospace;
+        font-weight: bold;
+      }
+      #topbar {
+        background: black;
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 42px;
+        border-bottom: 1px solid rgb(80, 80, 80);
+      }
+      #content {
+        margin-top: 50px;
+      }
+      #nav,
+      #legend {
+        float: left;
+        margin-left: 10px;
+      }
+      #legend {
+        margin-top: 12px;
+      }
+      #nav {
+        margin-top: 10px;
+      }
+      #legend span {
+        margin: 0 5px;
+      }
+      .cov0 {
+        color: rgb(192, 0, 0);
+      }
+      .cov1 {
+        color: rgb(128, 128, 128);
+      }
+      .cov2 {
+        color: rgb(116, 140, 131);
+      }
+      .cov3 {
+        color: rgb(104, 152, 134);
+      }
+      .cov4 {
+        color: rgb(92, 164, 137);
+      }
+      .cov5 {
+        color: rgb(80, 176, 140);
+      }
+      .cov6 {
+        color: rgb(68, 188, 143);
+      }
+      .cov7 {
+        color: rgb(56, 200, 146);
+      }
+      .cov8 {
+        color: rgb(44, 212, 149);
+      }
+      .cov9 {
+        color: rgb(32, 224, 152);
+      }
+      .cov10 {
+        color: rgb(20, 236, 155);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="topbar">
+      <div id="nav">
+        <select id="files">
+          <option value="file0">
+            github.com/mavills/sftp-pgp-go/cmd/lambda/main.go (0.0%)
+          </option>
+
+          <option value="file1">
+            github.com/mavills/sftp-pgp-go/cmd/lambda/request.go (100.0%)
+          </option>
+
+          <option value="file2">
+            github.com/mavills/sftp-pgp-go/pkg/crypto/pgp.go (67.6%)
+          </option>
+
+          <option value="file3">
+            github.com/mavills/sftp-pgp-go/pkg/pipeline/pipeline.go (73.9%)
+          </option>
+
+          <option value="file4">
+            github.com/mavills/sftp-pgp-go/pkg/secrets/secrets.go (83.3%)
+          </option>
+
+          <option value="file5">
+            github.com/mavills/sftp-pgp-go/pkg/storage/mock.go (0.0%)
+          </option>
+
+          <option value="file6">
+            github.com/mavills/sftp-pgp-go/pkg/storage/s3.go (87.0%)
+          </option>
+
+          <option value="file7">
+            github.com/mavills/sftp-pgp-go/pkg/storage/sftp.go (0.0%)
+          </option>
+
+          <option value="file8">
+            github.com/mavills/sftp-pgp-go/pkg/sync/strategy.go (61.9%)
+          </option>
+        </select>
+      </div>
+      <div id="legend">
+        <span>not tracked</span>
+
+        <span class="cov0">not covered</span>
+        <span class="cov8">covered</span>
+      </div>
+    </div>
+    <div id="content">
+      <pre class="file" id="file0" style="display: none">package main
+
+import (
+        "context"
+        "fmt"
+
+        "github.com/aws/aws-lambda-go/lambda"
+        "github.com/aws/aws-sdk-go-v2/aws"
+        "github.com/aws/aws-sdk-go-v2/config"
+        "github.com/aws/aws-sdk-go-v2/service/s3"
+        "github.com/aws/aws-sdk-go-v2/service/secretsmanager"
+        "github.com/mavills/sftp-pgp-go/pkg/crypto"
+        "github.com/mavills/sftp-pgp-go/pkg/pipeline"
+        "github.com/mavills/sftp-pgp-go/pkg/secrets"
+        "github.com/mavills/sftp-pgp-go/pkg/storage"
+        "github.com/mavills/sftp-pgp-go/pkg/sync"
+)
+
+func main() <span class="cov0" title="0">{
+        lambda.Start(handleRequest)
+}</span>
+
+func handleRequest(ctx context.Context, request Request) (Response, error) <span class="cov0" title="0">{
+        // Validate the request
+        if err := request.Validate(); err != nil </span><span class="cov0" title="0">{
+                return Response{
+                        Success: false,
+                        Message: fmt.Sprintf("validation error: %v", err),
+                }, nil
+        }</span>
+
+        // Load AWS config
+        <span class="cov0" title="0">cfg, err := config.LoadDefaultConfig(ctx)
+        if err != nil </span><span class="cov0" title="0">{
+                return Response{
+                        Success: false,
+                        Message: fmt.Sprintf("failed to load AWS config: %v", err),
+                }, nil
+        }</span>
+
+        // Create secrets fetcher
+        <span class="cov0" title="0">secretsFetcher := secrets.NewFetcher(secretsmanager.NewFromConfig(cfg))
+
+        // Create source store
+        sourceStore, err := createStore(ctx, request.Source, cfg, secretsFetcher)
+        if err != nil </span><span class="cov0" title="0">{
+                return Response{
+                        Success: false,
+                        Message: fmt.Sprintf("failed to create source store: %v", err),
+                }, nil
+        }</span>
+        <span class="cov0" title="0">defer sourceStore.Close()
+
+        // Create destination store
+        destStore, err := createStore(ctx, request.Destination, cfg, secretsFetcher)
+        if err != nil </span><span class="cov0" title="0">{
+                return Response{
+                        Success: false,
+                        Message: fmt.Sprintf("failed to create destination store: %v", err),
+                }, nil
+        }</span>
+        <span class="cov0" title="0">defer destStore.Close()
+
+        // Create transform if PGP is configured
+        var transform crypto.Transform
+        var extChange *sync.ExtensionChange
+
+        if request.PGP != nil </span><span class="cov0" title="0">{
+                transform, err = createTransform(ctx, request.PGP, secretsFetcher)
+                if err != nil </span><span class="cov0" title="0">{
+                        return Response{
+                                Success: false,
+                                Message: fmt.Sprintf("failed to create PGP transform: %v", err),
+                        }, nil
+                }</span>
+
+                // Set up extension change if specified
+                <span class="cov0" title="0">if request.PGP.RemoveExtension != "" || request.PGP.AddExtension != "" </span><span class="cov0" title="0">{
+                        extChange = &amp;sync.ExtensionChange{
+                                Remove: request.PGP.RemoveExtension,
+                                Add:    request.PGP.AddExtension,
+                        }
+                }</span>
+        }
+
+        // Create processor
+        <span class="cov0" title="0">processor := pipeline.NewProcessor()
+
+        // Execute based on operation type
+        switch request.Operation </span>{
+        case OperationSync:<span class="cov0" title="0">
+                return executeSync(ctx, processor, sourceStore, destStore, request, transform, extChange)</span>
+        case OperationCopy:<span class="cov0" title="0">
+                return executeCopy(ctx, processor, sourceStore, destStore, request, transform)</span>
+        default:<span class="cov0" title="0">
+                return Response{
+                        Success: false,
+                        Message: fmt.Sprintf("unsupported operation: %s", request.Operation),
+                }, nil</span>
+        }
+}
+
+func createStore(ctx context.Context, cfg StorageConfig, awsCfg aws.Config, secretsFetcher *secrets.Fetcher) (storage.Store, error) <span class="cov0" title="0">{
+        switch cfg.Type </span>{
+        case StorageTypeS3:<span class="cov0" title="0">
+                s3Client := s3.NewFromConfig(awsCfg, func(o *s3.Options) </span><span class="cov0" title="0">{
+                        if cfg.Region != "" </span><span class="cov0" title="0">{
+                                o.Region = cfg.Region
+                        }</span>
+                })
+                <span class="cov0" title="0">return storage.NewS3Store(storage.S3Config{
+                        Client: s3Client,
+                        Bucket: cfg.Bucket,
+                })</span>
+
+        case StorageTypeSFTP:<span class="cov0" title="0">
+                // Fetch credentials from Secrets Manager
+                creds, err := secretsFetcher.GetSFTPCredentials(ctx, cfg.CredentialsSecret)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, fmt.Errorf("failed to get SFTP credentials: %w", err)
+                }</span>
+
+                // Override host/port if specified in config
+                <span class="cov0" title="0">host := creds.Host
+                if cfg.Host != "" </span><span class="cov0" title="0">{
+                        host = cfg.Host
+                }</span>
+                <span class="cov0" title="0">port := creds.Port
+                if cfg.Port != 0 </span><span class="cov0" title="0">{
+                        port = cfg.Port
+                }</span>
+
+                <span class="cov0" title="0">return storage.NewSFTPStore(storage.SFTPConfig{
+                        Host:                 host,
+                        Port:                 port,
+                        Username:             creds.Username,
+                        Password:             creds.Password,
+                        PrivateKey:           []byte(creds.PrivateKey),
+                        PrivateKeyPassphrase: creds.PrivateKeyPassphrase,
+                })</span>
+
+        default:<span class="cov0" title="0">
+                return nil, fmt.Errorf("unsupported storage type: %s", cfg.Type)</span>
+        }
+}
+
+func createTransform(ctx context.Context, cfg *PGPConfig, secretsFetcher *secrets.Fetcher) (crypto.Transform, error) <span class="cov0" title="0">{
+        // Fetch PGP key from Secrets Manager
+        pgpKey, err := secretsFetcher.GetPGPKey(ctx, cfg.KeySecret)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("failed to get PGP key: %w", err)
+        }</span>
+
+        <span class="cov0" title="0">switch cfg.Action </span>{
+        case PGPActionEncrypt:<span class="cov0" title="0">
+                return crypto.NewEncryptTransform([]byte(pgpKey.Key))</span>
+        case PGPActionDecrypt:<span class="cov0" title="0">
+                return crypto.NewDecryptTransform([]byte(pgpKey.Key), pgpKey.Passphrase)</span>
+        default:<span class="cov0" title="0">
+                return nil, fmt.Errorf("unsupported PGP action: %s", cfg.Action)</span>
+        }
+}
+
+func executeSync(ctx context.Context, processor *pipeline.Processor, sourceStore, destStore storage.Store, request Request, transform crypto.Transform, extChange *sync.ExtensionChange) (Response, error) <span class="cov0" title="0">{
+        // Determine sync strategy
+        strategyType := sync.StrategyFilenameOnly
+        if request.SyncStrategy != "" </span><span class="cov0" title="0">{
+                strategyType = sync.StrategyType(request.SyncStrategy)
+        }</span>
+        <span class="cov0" title="0">strategy := sync.NewStrategy(strategyType)
+
+        // Execute sync
+        result, err := processor.Sync(ctx, pipeline.SyncConfig{
+                SourceStore:         sourceStore,
+                DestStore:           destStore,
+                SourcePath:          request.Source.Path,
+                DestPrefix:          request.Destination.Prefix,
+                StripSourcePrefix:   "",
+                Transform:           transform,
+                Strategy:            strategy,
+                FileExtensionChange: extChange,
+        })
+        if err != nil </span><span class="cov0" title="0">{
+                return Response{
+                        Success: false,
+                        Message: fmt.Sprintf("sync failed: %v", err),
+                }, nil
+        }</span>
+
+        <span class="cov0" title="0">return buildResponse(result), nil</span>
+}
+
+func executeCopy(ctx context.Context, processor *pipeline.Processor, sourceStore, destStore storage.Store, request Request, transform crypto.Transform) (Response, error) <span class="cov0" title="0">{
+        destPath := request.Destination.Path
+        if destPath == "" </span><span class="cov0" title="0">{
+                destPath = request.Destination.Prefix
+        }</span>
+
+        <span class="cov0" title="0">result := processor.Process(ctx, pipeline.Job{
+                SourceStore: sourceStore,
+                SourcePath:  request.Source.Path,
+                DestStore:   destStore,
+                DestPath:    destPath,
+                Transform:   transform,
+        })
+
+        if result.Error != nil </span><span class="cov0" title="0">{
+                return Response{
+                        Success:        false,
+                        Message:        fmt.Sprintf("copy failed: %v", result.Error),
+                        FilesProcessed: 1,
+                        FilesFailed:    1,
+                        Errors: []FileError{{
+                                SourcePath: result.SourcePath,
+                                DestPath:   result.DestPath,
+                                Error:      result.Error.Error(),
+                        }},
+                }, nil
+        }</span>
+
+        <span class="cov0" title="0">return Response{
+                Success:         true,
+                Message:         "copy completed successfully",
+                FilesProcessed:  1,
+                FilesSuccessful: 1,
+                TotalBytes:      result.BytesTransferred,
+        }, nil</span>
+}
+
+func buildResponse(result pipeline.BatchResult) Response <span class="cov0" title="0">{
+        resp := Response{
+                Success:         len(result.Failed) == 0,
+                FilesProcessed:  len(result.Successful) + len(result.Failed),
+                FilesSuccessful: len(result.Successful),
+                FilesFailed:     len(result.Failed),
+                TotalBytes:      result.TotalBytes,
+        }
+
+        if len(result.Failed) &gt; 0 </span><span class="cov0" title="0">{
+                resp.Message = fmt.Sprintf("completed with %d failures", len(result.Failed))
+                resp.Errors = make([]FileError, len(result.Failed))
+                for i, f := range result.Failed </span><span class="cov0" title="0">{
+                        resp.Errors[i] = FileError{
+                                SourcePath: f.SourcePath,
+                                DestPath:   f.DestPath,
+                                Error:      f.Error.Error(),
+                        }
+                }</span>
+        } else<span class="cov0" title="0"> {
+                resp.Message = "sync completed successfully"
+        }</span>
+
+        <span class="cov0" title="0">return resp</span>
+}
+
+</pre>
+
+      <pre class="file" id="file1" style="display: none">package main
+
+import (
+        "errors"
+        "fmt"
+)
+
+// Request represents the Lambda input payload.
+type Request struct {
+        // Operation is the type of operation to perform.
+        Operation OperationType `json:"operation"`
+        // Source defines the source storage configuration.
+        Source StorageConfig `json:"source"`
+        // Destination defines the destination storage configuration.
+        Destination StorageConfig `json:"destination"`
+        // PGP defines optional PGP encryption/decryption settings.
+        PGP *PGPConfig `json:"pgp,omitempty"`
+        // SyncStrategy defines how to compare files (for sync operations).
+        SyncStrategy string `json:"sync_strategy,omitempty"`
+}
+
+// OperationType defines the type of operation.
+type OperationType string
+
+const (
+        // OperationSync syncs files from source to destination.
+        OperationSync OperationType = "sync"
+        // OperationCopy copies a single file.
+        OperationCopy OperationType = "copy"
+)
+
+// StorageConfig defines storage backend configuration.
+type StorageConfig struct {
+        // Type is the storage type ("s3" or "sftp").
+        Type StorageType `json:"type"`
+
+        // S3-specific fields
+        Bucket string `json:"bucket,omitempty"`
+        Region string `json:"region,omitempty"`
+
+        // SFTP-specific fields
+        Host              string `json:"host,omitempty"`
+        Port              int    `json:"port,omitempty"`
+        CredentialsSecret string `json:"credentials_secret,omitempty"`
+
+        // Common fields
+        Path   string `json:"path,omitempty"`
+        Prefix string `json:"prefix,omitempty"`
+}
+
+// StorageType defines the type of storage backend.
+type StorageType string
+
+const (
+        StorageTypeS3   StorageType = "s3"
+        StorageTypeSFTP StorageType = "sftp"
+)
+
+// PGPConfig defines PGP encryption/decryption settings.
+type PGPConfig struct {
+        // Action is the PGP action ("encrypt" or "decrypt").
+        Action PGPAction `json:"action"`
+        // KeySecret is the Secrets Manager secret ID containing the PGP key.
+        KeySecret string `json:"key_secret"`
+        // RemoveExtension removes the file extension after decryption (e.g., ".pgp").
+        RemoveExtension string `json:"remove_extension,omitempty"`
+        // AddExtension adds a file extension after encryption (e.g., ".pgp").
+        AddExtension string `json:"add_extension,omitempty"`
+}
+
+// PGPAction defines the PGP action.
+type PGPAction string
+
+const (
+        PGPActionEncrypt PGPAction = "encrypt"
+        PGPActionDecrypt PGPAction = "decrypt"
+)
+
+// Response represents the Lambda output payload.
+type Response struct {
+        // Success indicates if the operation completed successfully.
+        Success bool `json:"success"`
+        // Message provides additional context.
+        Message string `json:"message,omitempty"`
+        // FilesProcessed is the total number of files processed.
+        FilesProcessed int `json:"files_processed"`
+        // FilesSuccessful is the number of successful transfers.
+        FilesSuccessful int `json:"files_successful"`
+        // FilesFailed is the number of failed transfers.
+        FilesFailed int `json:"files_failed"`
+        // TotalBytes is the total bytes transferred.
+        TotalBytes int64 `json:"total_bytes"`
+        // Errors contains details of any failures.
+        Errors []FileError `json:"errors,omitempty"`
+}
+
+// FileError represents an error for a specific file.
+type FileError struct {
+        // SourcePath is the source file path.
+        SourcePath string `json:"source_path"`
+        // DestPath is the destination file path.
+        DestPath string `json:"dest_path"`
+        // Error is the error message.
+        Error string `json:"error"`
+}
+
+// Validate validates the request and returns an error if invalid.
+func (r *Request) Validate() error <span class="cov8" title="1">{
+        // Validate operation
+        switch r.Operation </span>{
+        case OperationSync, OperationCopy:<span class="cov8" title="1"></span>
+                // Valid
+        case "":<span class="cov8" title="1">
+                return errors.New("operation is required")</span>
+        default:<span class="cov8" title="1">
+                return fmt.Errorf("invalid operation: %s (must be 'sync' or 'copy')", r.Operation)</span>
+        }
+
+        // Validate source
+        <span class="cov8" title="1">if err := r.Source.Validate("source"); err != nil </span><span class="cov8" title="1">{
+                return err
+        }</span>
+
+        // Validate destination
+        <span class="cov8" title="1">if err := r.Destination.Validate("destination"); err != nil </span><span class="cov8" title="1">{
+                return err
+        }</span>
+
+        // Validate PGP config if present
+        <span class="cov8" title="1">if r.PGP != nil </span><span class="cov8" title="1">{
+                if err := r.PGP.Validate(); err != nil </span><span class="cov8" title="1">{
+                        return err
+                }</span>
+        }
+
+        <span class="cov8" title="1">return nil</span>
+}
+
+// Validate validates the storage configuration.
+func (c *StorageConfig) Validate(name string) error <span class="cov8" title="1">{
+        switch c.Type </span>{
+        case StorageTypeS3:<span class="cov8" title="1">
+                if c.Bucket == "" </span><span class="cov8" title="1">{
+                        return fmt.Errorf("%s: bucket is required for S3 storage", name)
+                }</span>
+        case StorageTypeSFTP:<span class="cov8" title="1">
+                if c.CredentialsSecret == "" </span><span class="cov8" title="1">{
+                        return fmt.Errorf("%s: credentials_secret is required for SFTP storage", name)
+                }</span>
+        case "":<span class="cov8" title="1">
+                return fmt.Errorf("%s: type is required", name)</span>
+        default:<span class="cov8" title="1">
+                return fmt.Errorf("%s: invalid type: %s (must be 's3' or 'sftp')", name, c.Type)</span>
+        }
+
+        <span class="cov8" title="1">return nil</span>
+}
+
+// Validate validates the PGP configuration.
+func (c *PGPConfig) Validate() error <span class="cov8" title="1">{
+        switch c.Action </span>{
+        case PGPActionEncrypt, PGPActionDecrypt:<span class="cov8" title="1"></span>
+                // Valid
+        case "":<span class="cov8" title="1">
+                return errors.New("pgp.action is required")</span>
+        default:<span class="cov8" title="1">
+                return fmt.Errorf("pgp: invalid action: %s (must be 'encrypt' or 'decrypt')", c.Action)</span>
+        }
+
+        <span class="cov8" title="1">if c.KeySecret == "" </span><span class="cov8" title="1">{
+                return errors.New("pgp.key_secret is required")
+        }</span>
+
+        <span class="cov8" title="1">return nil</span>
+}
+
+</pre>
+
+      <pre
+        class="file"
+        id="file2"
+        style="display: none"
+      >// Package crypto provides PGP encryption and decryption utilities.
+package crypto
+
+import (
+        "bytes"
+        "errors"
+        "fmt"
+        "io"
+        "strings"
+
+        "github.com/ProtonMail/go-crypto/openpgp"
+        "github.com/ProtonMail/go-crypto/openpgp/armor"
+        "github.com/ProtonMail/go-crypto/openpgp/packet"
+)
+
+// Common errors for crypto operations.
+var (
+        ErrInvalidKey        = errors.New("invalid PGP key")
+        ErrDecryptionFailed  = errors.New("decryption failed")
+        ErrEncryptionFailed  = errors.New("encryption failed")
+        ErrNoPrivateKey      = errors.New("no private key found")
+        ErrKeyNotDecrypted   = errors.New("private key is encrypted, passphrase required")
+        ErrWrongPassphrase   = errors.New("wrong passphrase for private key")
+)
+
+// Transform defines the interface for stream transformers.
+type Transform interface {
+        // Wrap wraps a reader with the transformation (encrypt or decrypt).
+        // The returned reader will produce transformed data.
+        Wrap(reader io.Reader) (io.Reader, error)
+}
+
+// DecryptTransform implements Transform for PGP decryption.
+type DecryptTransform struct {
+        keyring openpgp.EntityList
+}
+
+// EncryptTransform implements Transform for PGP encryption.
+type EncryptTransform struct {
+        recipients openpgp.EntityList
+        config     *packet.Config
+}
+
+// NewDecryptTransform creates a new decryption transform with the given private key.
+// The key can be armored (ASCII) or binary format.
+// If the key is passphrase-protected, provide the passphrase.
+func NewDecryptTransform(privateKey []byte, passphrase string) (*DecryptTransform, error) <span class="cov8" title="1">{
+        keyring, err := readKeyring(privateKey)
+        if err != nil </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("%w: %v", ErrInvalidKey, err)
+        }</span>
+
+        // Check that we have at least one private key and decrypt if needed
+        <span class="cov8" title="1">hasPrivate := false
+        for _, entity := range keyring </span><span class="cov8" title="1">{
+                if entity.PrivateKey != nil </span><span class="cov8" title="1">{
+                        hasPrivate = true
+                        if entity.PrivateKey.Encrypted </span><span class="cov0" title="0">{
+                                if passphrase == "" </span><span class="cov0" title="0">{
+                                        return nil, ErrKeyNotDecrypted
+                                }</span>
+                                <span class="cov0" title="0">if err := entity.PrivateKey.Decrypt([]byte(passphrase)); err != nil </span><span class="cov0" title="0">{
+                                        return nil, fmt.Errorf("%w: %v", ErrWrongPassphrase, err)
+                                }</span>
+                        }
+                }
+                // Also decrypt subkeys
+                <span class="cov8" title="1">for _, subkey := range entity.Subkeys </span><span class="cov8" title="1">{
+                        if subkey.PrivateKey != nil &amp;&amp; subkey.PrivateKey.Encrypted </span><span class="cov0" title="0">{
+                                if passphrase == "" </span><span class="cov0" title="0">{
+                                        return nil, ErrKeyNotDecrypted
+                                }</span>
+                                <span class="cov0" title="0">if err := subkey.PrivateKey.Decrypt([]byte(passphrase)); err != nil </span><span class="cov0" title="0">{
+                                        return nil, fmt.Errorf("%w: %v", ErrWrongPassphrase, err)
+                                }</span>
+                        }
+                }
+        }
+
+        <span class="cov8" title="1">if !hasPrivate </span><span class="cov8" title="1">{
+                return nil, ErrNoPrivateKey
+        }</span>
+
+        <span class="cov8" title="1">return &amp;DecryptTransform{keyring: keyring}, nil</span>
+}
+
+// Wrap wraps the reader with PGP decryption.
+// The returned reader will produce decrypted data.
+func (d *DecryptTransform) Wrap(reader io.Reader) (io.Reader, error) <span class="cov8" title="1">{
+        // Try to read and detect if it's armored
+        armorReader, err := tryDearmor(reader)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("failed to process input: %w", err)
+        }</span>
+
+        <span class="cov8" title="1">md, err := openpgp.ReadMessage(armorReader, d.keyring, nil, nil)
+        if err != nil </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("%w: %v", ErrDecryptionFailed, err)
+        }</span>
+
+        <span class="cov8" title="1">return md.UnverifiedBody, nil</span>
+}
+
+// NewEncryptTransform creates a new encryption transform with the given public key(s).
+// The key can be armored (ASCII) or binary format.
+func NewEncryptTransform(publicKey []byte) (*EncryptTransform, error) <span class="cov8" title="1">{
+        keyring, err := readKeyring(publicKey)
+        if err != nil </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("%w: %v", ErrInvalidKey, err)
+        }</span>
+
+        <span class="cov8" title="1">if len(keyring) == 0 </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("%w: no keys found", ErrInvalidKey)
+        }</span>
+
+        <span class="cov8" title="1">return &amp;EncryptTransform{
+                recipients: keyring,
+                config:     nil, // Use default config
+        }, nil</span>
+}
+
+// Wrap wraps the reader with PGP encryption.
+// The returned reader will produce encrypted data.
+// Note: For encryption, we use io.Pipe to convert the WriteCloser to a Reader.
+func (e *EncryptTransform) Wrap(reader io.Reader) (io.Reader, error) <span class="cov8" title="1">{
+        pr, pw := io.Pipe()
+
+        go func() </span><span class="cov8" title="1">{
+                // Create the encrypted writer
+                w, err := openpgp.Encrypt(pw, e.recipients, nil, nil, e.config)
+                if err != nil </span><span class="cov0" title="0">{
+                        pw.CloseWithError(fmt.Errorf("%w: %v", ErrEncryptionFailed, err))
+                        return
+                }</span>
+
+                // Copy the input to the encrypted writer
+                <span class="cov8" title="1">_, err = io.Copy(w, reader)
+                if err != nil </span><span class="cov0" title="0">{
+                        w.Close()
+                        pw.CloseWithError(fmt.Errorf("failed to encrypt data: %w", err))
+                        return
+                }</span>
+
+                // Close the encrypted writer to flush any buffered data
+                <span class="cov8" title="1">if err := w.Close(); err != nil </span><span class="cov0" title="0">{
+                        pw.CloseWithError(fmt.Errorf("failed to finalize encryption: %w", err))
+                        return
+                }</span>
+
+                // Close the pipe writer to signal EOF
+                <span class="cov8" title="1">pw.Close()</span>
+        }()
+
+        <span class="cov8" title="1">return pr, nil</span>
+}
+
+// readKeyring reads PGP keys from the given data.
+// Supports both armored and binary formats.
+func readKeyring(data []byte) (openpgp.EntityList, error) <span class="cov8" title="1">{
+        reader := bytes.NewReader(data)
+
+        // Try to read as armored first
+        block, err := armor.Decode(reader)
+        if err == nil </span><span class="cov8" title="1">{
+                // It's armored, read the entities
+                return openpgp.ReadKeyRing(block.Body)
+        }</span>
+
+        // Not armored, try binary format
+        <span class="cov8" title="1">reader.Reset(data)
+        return openpgp.ReadKeyRing(reader)</span>
+}
+
+// tryDearmor attempts to detect and decode armored PGP data.
+// If the data is not armored, returns a reader over the original data.
+func tryDearmor(reader io.Reader) (io.Reader, error) <span class="cov8" title="1">{
+        // Read enough to detect armor header
+        buf := make([]byte, 1024)
+        n, err := reader.Read(buf)
+        if err != nil &amp;&amp; err != io.EOF </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+
+        // Create a reader that includes what we already read
+        <span class="cov8" title="1">combined := io.MultiReader(bytes.NewReader(buf[:n]), reader)
+
+        // Check if it looks like armored data
+        if n &gt; 0 &amp;&amp; strings.Contains(string(buf[:n]), "-----BEGIN PGP") </span><span class="cov0" title="0">{
+                block, err := armor.Decode(combined)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, fmt.Errorf("failed to decode armor: %w", err)
+                }</span>
+                <span class="cov0" title="0">return block.Body, nil</span>
+        }
+
+        // Not armored, return the combined reader
+        <span class="cov8" title="1">return combined, nil</span>
+}
+
+// NoOpTransform is a transform that does nothing (pass-through).
+type NoOpTransform struct{}
+
+// Wrap returns the reader unchanged.
+func (n *NoOpTransform) Wrap(reader io.Reader) (io.Reader, error) <span class="cov8" title="1">{
+        return reader, nil
+}</span>
+
+</pre>
+
+      <pre
+        class="file"
+        id="file3"
+        style="display: none"
+      >// Package pipeline provides streaming file transfer with optional transformation.
+package pipeline
+
+import (
+        "context"
+        "fmt"
+        "io"
+
+        "github.com/mavills/sftp-pgp-go/pkg/crypto"
+        "github.com/mavills/sftp-pgp-go/pkg/storage"
+        "github.com/mavills/sftp-pgp-go/pkg/sync"
+)
+
+// Job represents a single file transfer job.
+type Job struct {
+        // SourceStore is the source storage backend.
+        SourceStore storage.Store
+        // SourcePath is the path to read from.
+        SourcePath string
+        // DestStore is the destination storage backend.
+        DestStore storage.Store
+        // DestPath is the path to write to.
+        DestPath string
+        // Transform is the optional transformation to apply (encrypt/decrypt).
+        Transform crypto.Transform
+}
+
+// Result represents the result of a single file transfer.
+type Result struct {
+        // SourcePath is the source file path.
+        SourcePath string
+        // DestPath is the destination file path.
+        DestPath string
+        // BytesTransferred is the number of bytes written to destination.
+        BytesTransferred int64
+        // Error is non-nil if the transfer failed.
+        Error error
+}
+
+// Processor handles streaming file transfers.
+type Processor struct{}
+
+// NewProcessor creates a new Processor.
+func NewProcessor() *Processor <span class="cov8" title="1">{
+        return &amp;Processor{}
+}</span>
+
+// Process executes a single file transfer job using streaming.
+// This keeps memory usage constant regardless of file size by using io.Copy
+// which maintains only a ~32KB internal buffer.
+func (p *Processor) Process(ctx context.Context, job Job) Result <span class="cov8" title="1">{
+        result := Result{
+                SourcePath: job.SourcePath,
+                DestPath:   job.DestPath,
+        }
+
+        // Get reader from source
+        reader, err := job.SourceStore.Reader(ctx, job.SourcePath)
+        if err != nil </span><span class="cov8" title="1">{
+                result.Error = fmt.Errorf("failed to open source %s: %w", job.SourcePath, err)
+                return result
+        }</span>
+        <span class="cov8" title="1">defer reader.Close()
+
+        // Apply transformation if specified
+        var transformedReader io.Reader = reader
+        if job.Transform != nil </span><span class="cov8" title="1">{
+                transformedReader, err = job.Transform.Wrap(reader)
+                if err != nil </span><span class="cov0" title="0">{
+                        result.Error = fmt.Errorf("failed to apply transform: %w", err)
+                        return result
+                }</span>
+        }
+
+        // Get writer to destination
+        <span class="cov8" title="1">writer, err := job.DestStore.Writer(ctx, job.DestPath)
+        if err != nil </span><span class="cov0" title="0">{
+                result.Error = fmt.Errorf("failed to create destination %s: %w", job.DestPath, err)
+                return result
+        }</span>
+
+        // Stream the data using io.Copy (uses ~32KB buffer)
+        <span class="cov8" title="1">bytesWritten, err := io.Copy(writer, transformedReader)
+        if err != nil </span><span class="cov0" title="0">{
+                writer.Close() // Best effort close
+                result.Error = fmt.Errorf("failed to copy data: %w", err)
+                return result
+        }</span>
+
+        // Close the writer to complete the upload
+        <span class="cov8" title="1">if err := writer.Close(); err != nil </span><span class="cov0" title="0">{
+                result.Error = fmt.Errorf("failed to finalize destination: %w", err)
+                return result
+        }</span>
+
+        <span class="cov8" title="1">result.BytesTransferred = bytesWritten
+        return result</span>
+}
+
+// BatchResult contains the results of a batch transfer operation.
+type BatchResult struct {
+        // Successful is the list of successful transfers.
+        Successful []Result
+        // Failed is the list of failed transfers.
+        Failed []Result
+        // TotalBytes is the total bytes transferred across all successful transfers.
+        TotalBytes int64
+}
+
+// ProcessBatch executes multiple file transfers, continuing on error.
+// Returns results for all transfers, both successful and failed.
+func (p *Processor) ProcessBatch(ctx context.Context, jobs []Job) BatchResult <span class="cov8" title="1">{
+        var batch BatchResult
+
+        for _, job := range jobs </span><span class="cov8" title="1">{
+                // Check context before each job
+                if err := ctx.Err(); err != nil </span><span class="cov0" title="0">{
+                        batch.Failed = append(batch.Failed, Result{
+                                SourcePath: job.SourcePath,
+                                DestPath:   job.DestPath,
+                                Error:      fmt.Errorf("context cancelled: %w", err),
+                        })
+                        continue</span>
+                }
+
+                <span class="cov8" title="1">result := p.Process(ctx, job)
+                if result.Error != nil </span><span class="cov8" title="1">{
+                        batch.Failed = append(batch.Failed, result)
+                }</span> else<span class="cov8" title="1"> {
+                        batch.Successful = append(batch.Successful, result)
+                        batch.TotalBytes += result.BytesTransferred
+                }</span>
+        }
+
+        <span class="cov8" title="1">return batch</span>
+}
+
+// SyncConfig contains configuration for a sync operation.
+type SyncConfig struct {
+        // SourceStore is the source storage backend.
+        SourceStore storage.Store
+        // DestStore is the destination storage backend.
+        DestStore storage.Store
+        // SourcePath is the path pattern on the source (may contain globs).
+        SourcePath string
+        // DestPrefix is the prefix for destination paths.
+        DestPrefix string
+        // StripSourcePrefix removes this prefix from source paths.
+        StripSourcePrefix string
+        // Transform is the optional transformation to apply.
+        Transform crypto.Transform
+        // Strategy is the sync strategy to use.
+        Strategy sync.Strategy
+        // FileExtensionChange defines extension changes (e.g., remove .pgp).
+        FileExtensionChange *sync.ExtensionChange
+}
+
+// Sync compares source and destination, then transfers files that need updating.
+// Uses streaming to keep memory usage constant.
+func (p *Processor) Sync(ctx context.Context, cfg SyncConfig) (BatchResult, error) <span class="cov8" title="1">{
+        // Create differ with the specified strategy
+        differ := sync.NewDiffer(cfg.Strategy)
+
+        // Calculate diffs
+        diffs, err := differ.Diff(ctx, sync.DiffConfig{
+                SourceStore:         cfg.SourceStore,
+                DestStore:           cfg.DestStore,
+                SourcePath:          cfg.SourcePath,
+                DestPrefix:          cfg.DestPrefix,
+                StripSourcePrefix:   cfg.StripSourcePrefix,
+                FileExtensionChange: cfg.FileExtensionChange,
+        })
+        if err != nil </span><span class="cov0" title="0">{
+                return BatchResult{}, fmt.Errorf("failed to calculate diff: %w", err)
+        }</span>
+
+        // Convert diffs to jobs
+        <span class="cov8" title="1">jobs := make([]Job, len(diffs))
+        for i, diff := range diffs </span><span class="cov8" title="1">{
+                jobs[i] = Job{
+                        SourceStore: cfg.SourceStore,
+                        SourcePath:  diff.SourcePath,
+                        DestStore:   cfg.DestStore,
+                        DestPath:    diff.DestPath,
+                        Transform:   cfg.Transform,
+                }
+        }</span>
+
+        // Process all jobs
+        <span class="cov8" title="1">return p.ProcessBatch(ctx, jobs), nil</span>
+}
+
+</pre>
+
+      <pre
+        class="file"
+        id="file4"
+        style="display: none"
+      >// Package secrets provides integration with AWS Secrets Manager.
+package secrets
+
+import (
+        "context"
+        "encoding/json"
+        "errors"
+        "fmt"
+        "sync"
+
+        "github.com/aws/aws-sdk-go-v2/aws"
+        "github.com/aws/aws-sdk-go-v2/service/secretsmanager"
+)
+
+// Common errors for secrets operations.
+var (
+        ErrSecretNotFound    = errors.New("secret not found")
+        ErrInvalidSecretData = errors.New("invalid secret data")
+)
+
+// SecretsManagerClient defines the interface for Secrets Manager operations.
+type SecretsManagerClient interface {
+        GetSecretValue(ctx context.Context, params *secretsmanager.GetSecretValueInput, optFns ...func(*secretsmanager.Options)) (*secretsmanager.GetSecretValueOutput, error)
+}
+
+// Fetcher retrieves secrets from AWS Secrets Manager with caching.
+type Fetcher struct {
+        client SecretsManagerClient
+        cache  map[string]string
+        mu     sync.RWMutex
+}
+
+// NewFetcher creates a new Fetcher with the given Secrets Manager client.
+func NewFetcher(client SecretsManagerClient) *Fetcher <span class="cov8" title="1">{
+        return &amp;Fetcher{
+                client: client,
+                cache:  make(map[string]string),
+        }
+}</span>
+
+// GetSecret retrieves a secret value by its ID (name or ARN).
+// Results are cached for the lifetime of the Fetcher.
+func (f *Fetcher) GetSecret(ctx context.Context, secretID string) (string, error) <span class="cov8" title="1">{
+        // Check cache first
+        f.mu.RLock()
+        if value, ok := f.cache[secretID]; ok </span><span class="cov8" title="1">{
+                f.mu.RUnlock()
+                return value, nil
+        }</span>
+        <span class="cov8" title="1">f.mu.RUnlock()
+
+        // Fetch from Secrets Manager
+        output, err := f.client.GetSecretValue(ctx, &amp;secretsmanager.GetSecretValueInput{
+                SecretId: aws.String(secretID),
+        })
+        if err != nil </span><span class="cov8" title="1">{
+                return "", fmt.Errorf("failed to get secret %s: %w", secretID, err)
+        }</span>
+
+        <span class="cov8" title="1">var value string
+        if output.SecretString != nil </span><span class="cov8" title="1">{
+                value = *output.SecretString
+        }</span> else<span class="cov0" title="0"> if output.SecretBinary != nil </span><span class="cov0" title="0">{
+                value = string(output.SecretBinary)
+        }</span> else<span class="cov0" title="0"> {
+                return "", fmt.Errorf("%w: secret %s has no value", ErrInvalidSecretData, secretID)
+        }</span>
+
+        // Cache the result
+        <span class="cov8" title="1">f.mu.Lock()
+        f.cache[secretID] = value
+        f.mu.Unlock()
+
+        return value, nil</span>
+}
+
+// GetSecretJSON retrieves a secret and parses it as JSON into the given target.
+func (f *Fetcher) GetSecretJSON(ctx context.Context, secretID string, target interface{}) error <span class="cov8" title="1">{
+        value, err := f.GetSecret(ctx, secretID)
+        if err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+
+        <span class="cov8" title="1">if err := json.Unmarshal([]byte(value), target); err != nil </span><span class="cov8" title="1">{
+                return fmt.Errorf("%w: failed to parse secret %s as JSON: %v", ErrInvalidSecretData, secretID, err)
+        }</span>
+
+        <span class="cov8" title="1">return nil</span>
+}
+
+// ClearCache clears the secret cache.
+func (f *Fetcher) ClearCache() <span class="cov8" title="1">{
+        f.mu.Lock()
+        f.cache = make(map[string]string)
+        f.mu.Unlock()
+}</span>
+
+// SFTPCredentials represents SFTP connection credentials stored in Secrets Manager.
+type SFTPCredentials struct {
+        Host                 string `json:"host"`
+        Port                 int    `json:"port,omitempty"`
+        Username             string `json:"username"`
+        Password             string `json:"password,omitempty"`
+        PrivateKey           string `json:"private_key,omitempty"`
+        PrivateKeyPassphrase string `json:"private_key_passphrase,omitempty"`
+}
+
+// PGPKey represents a PGP key stored in Secrets Manager.
+type PGPKey struct {
+        // Key is the PGP key (armored or base64-encoded binary).
+        Key string `json:"key"`
+        // Passphrase is the passphrase for encrypted private keys.
+        Passphrase string `json:"passphrase,omitempty"`
+}
+
+// GetSFTPCredentials retrieves SFTP credentials from Secrets Manager.
+func (f *Fetcher) GetSFTPCredentials(ctx context.Context, secretID string) (*SFTPCredentials, error) <span class="cov8" title="1">{
+        var creds SFTPCredentials
+        if err := f.GetSecretJSON(ctx, secretID, &amp;creds); err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+
+        // Validate required fields
+        <span class="cov8" title="1">if creds.Username == "" </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("%w: username is required in SFTP credentials", ErrInvalidSecretData)
+        }</span>
+        <span class="cov8" title="1">if creds.Password == "" &amp;&amp; creds.PrivateKey == "" </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("%w: either password or private_key is required in SFTP credentials", ErrInvalidSecretData)
+        }</span>
+
+        <span class="cov8" title="1">return &amp;creds, nil</span>
+}
+
+// GetPGPKey retrieves a PGP key from Secrets Manager.
+func (f *Fetcher) GetPGPKey(ctx context.Context, secretID string) (*PGPKey, error) <span class="cov8" title="1">{
+        var key PGPKey
+        if err := f.GetSecretJSON(ctx, secretID, &amp;key); err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+
+        <span class="cov8" title="1">if key.Key == "" </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("%w: key field is required in PGP key secret", ErrInvalidSecretData)
+        }</span>
+
+        <span class="cov8" title="1">return &amp;key, nil</span>
+}
+
+</pre>
+
+      <pre class="file" id="file5" style="display: none">package storage
+
+import (
+        "bytes"
+        "context"
+        "io"
+        "sync"
+)
+
+// MockStore is a mock implementation of Store for testing.
+type MockStore struct {
+        mu    sync.RWMutex
+        files map[string]*MockFile
+}
+
+// MockFile represents a file in the mock store.
+type MockFile struct {
+        Info    FileInfo
+        Content []byte
+}
+
+// NewMockStore creates a new MockStore.
+func NewMockStore() *MockStore <span class="cov0" title="0">{
+        return &amp;MockStore{
+                files: make(map[string]*MockFile),
+        }
+}</span>
+
+// AddFile adds a file to the mock store.
+func (m *MockStore) AddFile(info FileInfo, content []byte) <span class="cov0" title="0">{
+        m.mu.Lock()
+        defer m.mu.Unlock()
+        m.files[info.Path] = &amp;MockFile{
+                Info:    info,
+                Content: content,
+        }
+}</span>
+
+// GetFile retrieves a file from the mock store.
+func (m *MockStore) GetFile(path string) (*MockFile, bool) <span class="cov0" title="0">{
+        m.mu.RLock()
+        defer m.mu.RUnlock()
+        f, ok := m.files[path]
+        return f, ok
+}</span>
+
+// List implements Store.List.
+func (m *MockStore) List(ctx context.Context, pathPattern string) ([]FileInfo, error) <span class="cov0" title="0">{
+        if err := ctx.Err(); err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+
+        <span class="cov0" title="0">m.mu.RLock()
+        defer m.mu.RUnlock()
+
+        var files []FileInfo
+        for _, f := range m.files </span><span class="cov0" title="0">{
+                if !f.Info.IsDir </span><span class="cov0" title="0">{
+                        files = append(files, f.Info)
+                }</span>
+        }
+        <span class="cov0" title="0">return files, nil</span>
+}
+
+// Stat implements Store.Stat.
+func (m *MockStore) Stat(ctx context.Context, path string) (FileInfo, error) <span class="cov0" title="0">{
+        if err := ctx.Err(); err != nil </span><span class="cov0" title="0">{
+                return FileInfo{}, err
+        }</span>
+
+        <span class="cov0" title="0">m.mu.RLock()
+        defer m.mu.RUnlock()
+
+        f, ok := m.files[path]
+        if !ok </span><span class="cov0" title="0">{
+                return FileInfo{}, ErrNotFound
+        }</span>
+        <span class="cov0" title="0">return f.Info, nil</span>
+}
+
+// Reader implements Store.Reader.
+func (m *MockStore) Reader(ctx context.Context, path string) (io.ReadCloser, error) <span class="cov0" title="0">{
+        if err := ctx.Err(); err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+
+        <span class="cov0" title="0">m.mu.RLock()
+        defer m.mu.RUnlock()
+
+        f, ok := m.files[path]
+        if !ok </span><span class="cov0" title="0">{
+                return nil, ErrNotFound
+        }</span>
+        <span class="cov0" title="0">return io.NopCloser(bytes.NewReader(f.Content)), nil</span>
+}
+
+// Writer implements Store.Writer.
+func (m *MockStore) Writer(ctx context.Context, path string) (io.WriteCloser, error) <span class="cov0" title="0">{
+        if err := ctx.Err(); err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+
+        <span class="cov0" title="0">return &amp;mockWriter{
+                store: m,
+                path:  path,
+                buf:   &amp;bytes.Buffer{},
+        }, nil</span>
+}
+
+// Close implements Store.Close.
+func (m *MockStore) Close() error <span class="cov0" title="0">{
+        return nil
+}</span>
+
+// mockWriter is a writer that stores content in the mock store on close.
+type mockWriter struct {
+        store *MockStore
+        path  string
+        buf   *bytes.Buffer
+}
+
+func (w *mockWriter) Write(p []byte) (n int, err error) <span class="cov0" title="0">{
+        return w.buf.Write(p)
+}</span>
+
+func (w *mockWriter) Close() error <span class="cov0" title="0">{
+        w.store.mu.Lock()
+        defer w.store.mu.Unlock()
+
+        content := w.buf.Bytes()
+        w.store.files[w.path] = &amp;MockFile{
+                Info: FileInfo{
+                        Name:  w.path,
+                        Path:  w.path,
+                        Size:  int64(len(content)),
+                        IsDir: false,
+                },
+                Content: content,
+        }
+        return nil
+}</span>
+
+</pre>
+
+      <pre class="file" id="file6" style="display: none">package storage
+
+import (
+        "context"
+        "fmt"
+        "io"
+        "path"
+        "path/filepath"
+        "strings"
+
+        "github.com/aws/aws-sdk-go-v2/aws"
+        "github.com/aws/aws-sdk-go-v2/service/s3"
+)
+
+// S3Client defines the interface for S3 operations.
+// This allows for easier testing with mock implementations.
+type S3Client interface {
+        ListObjectsV2(ctx context.Context, params *s3.ListObjectsV2Input, optFns ...func(*s3.Options)) (*s3.ListObjectsV2Output, error)
+        GetObject(ctx context.Context, params *s3.GetObjectInput, optFns ...func(*s3.Options)) (*s3.GetObjectOutput, error)
+        PutObject(ctx context.Context, params *s3.PutObjectInput, optFns ...func(*s3.Options)) (*s3.PutObjectOutput, error)
+        HeadObject(ctx context.Context, params *s3.HeadObjectInput, optFns ...func(*s3.Options)) (*s3.HeadObjectOutput, error)
+}
+
+// S3Store implements the Store interface for Amazon S3.
+type S3Store struct {
+        client S3Client
+        bucket string
+}
+
+// S3Config contains configuration for S3Store.
+type S3Config struct {
+        // Client is the S3 client to use.
+        Client S3Client
+        // Bucket is the S3 bucket name.
+        Bucket string
+}
+
+// NewS3Store creates a new S3Store.
+func NewS3Store(cfg S3Config) (*S3Store, error) <span class="cov8" title="1">{
+        if cfg.Client == nil </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("S3 client is required")
+        }</span>
+        <span class="cov8" title="1">if cfg.Bucket == "" </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("bucket name is required")
+        }</span>
+        <span class="cov8" title="1">return &amp;S3Store{
+                client: cfg.Client,
+                bucket: cfg.Bucket,
+        }, nil</span>
+}
+
+// List returns all files matching the given path pattern.
+// The path can include glob patterns like "prefix/*.csv".
+func (s *S3Store) List(ctx context.Context, pathPattern string) ([]FileInfo, error) <span class="cov8" title="1">{
+        // Extract the prefix (everything before the first glob character)
+        prefix, pattern := splitGlobPattern(pathPattern)
+
+        var files []FileInfo
+        paginator := s3.NewListObjectsV2Paginator(s.client, &amp;s3.ListObjectsV2Input{
+                Bucket: aws.String(s.bucket),
+                Prefix: aws.String(prefix),
+        })
+
+        for paginator.HasMorePages() </span><span class="cov8" title="1">{
+                page, err := paginator.NextPage(ctx)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, fmt.Errorf("failed to list objects: %w", err)
+                }</span>
+
+                <span class="cov8" title="1">for _, obj := range page.Contents </span><span class="cov8" title="1">{
+                        if obj.Key == nil </span><span class="cov0" title="0">{
+                                continue</span>
+                        }
+                        <span class="cov8" title="1">key := *obj.Key
+
+                        // Skip "directories" (keys ending with /)
+                        if strings.HasSuffix(key, "/") </span><span class="cov0" title="0">{
+                                continue</span>
+                        }
+
+                        // If we have a pattern, check if the file matches
+                        <span class="cov8" title="1">if pattern != "" </span><span class="cov8" title="1">{
+                                matched, err := filepath.Match(pattern, path.Base(key))
+                                if err != nil </span><span class="cov0" title="0">{
+                                        return nil, fmt.Errorf("invalid pattern %q: %w", pattern, err)
+                                }</span>
+                                <span class="cov8" title="1">if !matched </span><span class="cov8" title="1">{
+                                        continue</span>
+                                }
+                        }
+
+                        <span class="cov8" title="1">var size int64
+                        if obj.Size != nil </span><span class="cov8" title="1">{
+                                size = *obj.Size
+                        }</span>
+
+                        <span class="cov8" title="1">files = append(files, FileInfo{
+                                Name:    path.Base(key),
+                                Path:    key,
+                                Size:    size,
+                                ModTime: aws.ToTime(obj.LastModified),
+                                IsDir:   false,
+                        })</span>
+                }
+        }
+
+        <span class="cov8" title="1">return files, nil</span>
+}
+
+// Stat returns metadata for a single file.
+func (s *S3Store) Stat(ctx context.Context, key string) (FileInfo, error) <span class="cov8" title="1">{
+        output, err := s.client.HeadObject(ctx, &amp;s3.HeadObjectInput{
+                Bucket: aws.String(s.bucket),
+                Key:    aws.String(key),
+        })
+        if err != nil </span><span class="cov8" title="1">{
+                // Check if it's a not found error
+                if strings.Contains(err.Error(), "NotFound") || strings.Contains(err.Error(), "404") </span><span class="cov8" title="1">{
+                        return FileInfo{}, ErrNotFound
+                }</span>
+                <span class="cov0" title="0">return FileInfo{}, fmt.Errorf("failed to stat object: %w", err)</span>
+        }
+
+        <span class="cov8" title="1">var size int64
+        if output.ContentLength != nil </span><span class="cov8" title="1">{
+                size = *output.ContentLength
+        }</span>
+
+        <span class="cov8" title="1">return FileInfo{
+                Name:    path.Base(key),
+                Path:    key,
+                Size:    size,
+                ModTime: aws.ToTime(output.LastModified),
+                IsDir:   false,
+        }, nil</span>
+}
+
+// Reader returns a reader for the file at the given path.
+func (s *S3Store) Reader(ctx context.Context, key string) (io.ReadCloser, error) <span class="cov8" title="1">{
+        output, err := s.client.GetObject(ctx, &amp;s3.GetObjectInput{
+                Bucket: aws.String(s.bucket),
+                Key:    aws.String(key),
+        })
+        if err != nil </span><span class="cov8" title="1">{
+                if strings.Contains(err.Error(), "NoSuchKey") || strings.Contains(err.Error(), "404") </span><span class="cov8" title="1">{
+                        return nil, ErrNotFound
+                }</span>
+                <span class="cov0" title="0">return nil, fmt.Errorf("failed to get object: %w", err)</span>
+        }
+
+        <span class="cov8" title="1">return output.Body, nil</span>
+}
+
+// Writer returns a writer for the file at the given path.
+// S3 doesn't support streaming writes directly, so we use a pipe
+// that streams to PutObject in a goroutine.
+func (s *S3Store) Writer(ctx context.Context, key string) (io.WriteCloser, error) <span class="cov8" title="1">{
+        pr, pw := io.Pipe()
+
+        writer := &amp;s3Writer{
+                pw:     pw,
+                done:   make(chan error, 1),
+                ctx:    ctx,
+                client: s.client,
+                bucket: s.bucket,
+                key:    key,
+        }
+
+        // Start the upload in a goroutine
+        go func() </span><span class="cov8" title="1">{
+                _, err := s.client.PutObject(ctx, &amp;s3.PutObjectInput{
+                        Bucket: aws.String(s.bucket),
+                        Key:    aws.String(key),
+                        Body:   pr,
+                })
+                if err != nil </span><span class="cov0" title="0">{
+                        pr.CloseWithError(err)
+                }</span>
+                <span class="cov8" title="1">writer.done &lt;- err</span>
+        }()
+
+        <span class="cov8" title="1">return writer, nil</span>
+}
+
+// Close is a no-op for S3Store as it doesn't hold persistent connections.
+func (s *S3Store) Close() error <span class="cov0" title="0">{
+        return nil
+}</span>
+
+// s3Writer wraps an io.PipeWriter and waits for the S3 upload to complete on Close.
+type s3Writer struct {
+        pw     *io.PipeWriter
+        done   chan error
+        ctx    context.Context
+        client S3Client
+        bucket string
+        key    string
+}
+
+func (w *s3Writer) Write(p []byte) (n int, err error) <span class="cov8" title="1">{
+        return w.pw.Write(p)
+}</span>
+
+func (w *s3Writer) Close() error <span class="cov8" title="1">{
+        // Close the pipe writer to signal EOF to the PutObject
+        if err := w.pw.Close(); err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+
+        // Wait for the upload to complete
+        <span class="cov8" title="1">return &lt;-w.done</span>
+}
+
+// splitGlobPattern splits a path pattern into a prefix and a glob pattern.
+// For example, "data/incoming/*.csv" returns ("data/incoming/", "*.csv").
+func splitGlobPattern(pathPattern string) (prefix, pattern string) <span class="cov8" title="1">{
+        // Find the first glob character
+        for i, c := range pathPattern </span><span class="cov8" title="1">{
+                if c == '*' || c == '?' || c == '[' </span><span class="cov8" title="1">{
+                        // Find the last separator before the glob
+                        lastSep := strings.LastIndex(pathPattern[:i], "/")
+                        if lastSep &gt;= 0 </span><span class="cov8" title="1">{
+                                return pathPattern[:lastSep+1], pathPattern[lastSep+1:]
+                        }</span>
+                        <span class="cov8" title="1">return "", pathPattern</span>
+                }
+        }
+        // No glob characters, return the whole path as prefix
+        // But check if it's a "directory" prefix (for listing)
+        <span class="cov8" title="1">if strings.HasSuffix(pathPattern, "/") </span><span class="cov8" title="1">{
+                return pathPattern, ""
+        }</span>
+        // It's a specific file path, use its directory as prefix
+        <span class="cov8" title="1">dir := path.Dir(pathPattern)
+        if dir == "." </span><span class="cov8" title="1">{
+                return "", path.Base(pathPattern)
+        }</span>
+        <span class="cov8" title="1">return dir + "/", path.Base(pathPattern)</span>
+}
+
+</pre>
+
+      <pre class="file" id="file7" style="display: none">package storage
+
+import (
+        "context"
+        "fmt"
+        "io"
+        "net"
+        "path"
+        "path/filepath"
+        "strings"
+        "time"
+
+        "github.com/pkg/sftp"
+        "golang.org/x/crypto/ssh"
+)
+
+// SFTPStore implements the Store interface for SFTP servers.
+type SFTPStore struct {
+        client    *sftp.Client
+        sshClient *ssh.Client
+}
+
+// SFTPConfig contains configuration for SFTPStore.
+type SFTPConfig struct {
+        // Host is the SFTP server hostname.
+        Host string
+        // Port is the SFTP server port (default: 22).
+        Port int
+        // Username is the SSH username.
+        Username string
+        // Password is the SSH password (optional if using key auth).
+        Password string
+        // PrivateKey is the PEM-encoded private key (optional if using password auth).
+        PrivateKey []byte
+        // PrivateKeyPassphrase is the passphrase for the private key (optional).
+        PrivateKeyPassphrase string
+        // HostKeyCallback is the callback for verifying the server's host key.
+        // If nil, ssh.InsecureIgnoreHostKey() is used (not recommended for production).
+        HostKeyCallback ssh.HostKeyCallback
+        // Timeout is the connection timeout (default: 30 seconds).
+        Timeout time.Duration
+}
+
+// NewSFTPStore creates a new SFTPStore with the given configuration.
+func NewSFTPStore(cfg SFTPConfig) (*SFTPStore, error) <span class="cov0" title="0">{
+        if cfg.Host == "" </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("host is required")
+        }</span>
+        <span class="cov0" title="0">if cfg.Username == "" </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("username is required")
+        }</span>
+        <span class="cov0" title="0">if cfg.Password == "" &amp;&amp; len(cfg.PrivateKey) == 0 </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("either password or private key is required")
+        }</span>
+
+        // Set defaults
+        <span class="cov0" title="0">if cfg.Port == 0 </span><span class="cov0" title="0">{
+                cfg.Port = 22
+        }</span>
+        <span class="cov0" title="0">if cfg.Timeout == 0 </span><span class="cov0" title="0">{
+                cfg.Timeout = 30 * time.Second
+        }</span>
+        <span class="cov0" title="0">if cfg.HostKeyCallback == nil </span><span class="cov0" title="0">{
+                cfg.HostKeyCallback = ssh.InsecureIgnoreHostKey()
+        }</span>
+
+        // Build auth methods
+        <span class="cov0" title="0">var authMethods []ssh.AuthMethod
+
+        if cfg.Password != "" </span><span class="cov0" title="0">{
+                authMethods = append(authMethods, ssh.Password(cfg.Password))
+        }</span>
+
+        <span class="cov0" title="0">if len(cfg.PrivateKey) &gt; 0 </span><span class="cov0" title="0">{
+                var signer ssh.Signer
+                var err error
+
+                if cfg.PrivateKeyPassphrase != "" </span><span class="cov0" title="0">{
+                        signer, err = ssh.ParsePrivateKeyWithPassphrase(cfg.PrivateKey, []byte(cfg.PrivateKeyPassphrase))
+                }</span> else<span class="cov0" title="0"> {
+                        signer, err = ssh.ParsePrivateKey(cfg.PrivateKey)
+                }</span>
+                <span class="cov0" title="0">if err != nil </span><span class="cov0" title="0">{
+                        return nil, fmt.Errorf("failed to parse private key: %w", err)
+                }</span>
+                <span class="cov0" title="0">authMethods = append(authMethods, ssh.PublicKeys(signer))</span>
+        }
+
+        // Create SSH client config
+        <span class="cov0" title="0">sshConfig := &amp;ssh.ClientConfig{
+                User:            cfg.Username,
+                Auth:            authMethods,
+                HostKeyCallback: cfg.HostKeyCallback,
+                Timeout:         cfg.Timeout,
+        }
+
+        // Connect to the server
+        addr := fmt.Sprintf("%s:%d", cfg.Host, cfg.Port)
+        conn, err := net.DialTimeout("tcp", addr, cfg.Timeout)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("failed to connect to %s: %w", addr, err)
+        }</span>
+
+        // Create SSH connection
+        <span class="cov0" title="0">sshConn, chans, reqs, err := ssh.NewClientConn(conn, addr, sshConfig)
+        if err != nil </span><span class="cov0" title="0">{
+                conn.Close()
+                return nil, fmt.Errorf("failed to create SSH connection: %w", err)
+        }</span>
+
+        <span class="cov0" title="0">sshClient := ssh.NewClient(sshConn, chans, reqs)
+
+        // Create SFTP client
+        sftpClient, err := sftp.NewClient(sshClient)
+        if err != nil </span><span class="cov0" title="0">{
+                sshClient.Close()
+                return nil, fmt.Errorf("failed to create SFTP client: %w", err)
+        }</span>
+
+        <span class="cov0" title="0">return &amp;SFTPStore{
+                client:    sftpClient,
+                sshClient: sshClient,
+        }, nil</span>
+}
+
+// List returns all files matching the given path pattern.
+// The path can include glob patterns like "/incoming/*.csv".
+func (s *SFTPStore) List(ctx context.Context, pathPattern string) ([]FileInfo, error) <span class="cov0" title="0">{
+        // Check context before starting
+        if err := ctx.Err(); err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+
+        // Split the pattern into directory and file pattern
+        <span class="cov0" title="0">dir, pattern := splitSFTPPattern(pathPattern)
+
+        // List files in the directory
+        entries, err := s.client.ReadDir(dir)
+        if err != nil </span><span class="cov0" title="0">{
+                if isNotFoundError(err) </span><span class="cov0" title="0">{
+                        return nil, ErrNotFound
+                }</span>
+                <span class="cov0" title="0">return nil, fmt.Errorf("failed to list directory %s: %w", dir, err)</span>
+        }
+
+        <span class="cov0" title="0">var files []FileInfo
+        for _, entry := range entries </span><span class="cov0" title="0">{
+                // Check context periodically
+                if err := ctx.Err(); err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+
+                // Skip directories
+                <span class="cov0" title="0">if entry.IsDir() </span><span class="cov0" title="0">{
+                        continue</span>
+                }
+
+                <span class="cov0" title="0">name := entry.Name()
+
+                // If we have a pattern, check if the file matches
+                if pattern != "" </span><span class="cov0" title="0">{
+                        matched, err := filepath.Match(pattern, name)
+                        if err != nil </span><span class="cov0" title="0">{
+                                return nil, fmt.Errorf("invalid pattern %q: %w", pattern, err)
+                        }</span>
+                        <span class="cov0" title="0">if !matched </span><span class="cov0" title="0">{
+                                continue</span>
+                        }
+                }
+
+                <span class="cov0" title="0">files = append(files, FileInfo{
+                        Name:    name,
+                        Path:    path.Join(dir, name),
+                        Size:    entry.Size(),
+                        ModTime: entry.ModTime(),
+                        IsDir:   false,
+                })</span>
+        }
+
+        <span class="cov0" title="0">return files, nil</span>
+}
+
+// Stat returns metadata for a single file.
+func (s *SFTPStore) Stat(ctx context.Context, filePath string) (FileInfo, error) <span class="cov0" title="0">{
+        if err := ctx.Err(); err != nil </span><span class="cov0" title="0">{
+                return FileInfo{}, err
+        }</span>
+
+        <span class="cov0" title="0">info, err := s.client.Stat(filePath)
+        if err != nil </span><span class="cov0" title="0">{
+                if isNotFoundError(err) </span><span class="cov0" title="0">{
+                        return FileInfo{}, ErrNotFound
+                }</span>
+                <span class="cov0" title="0">return FileInfo{}, fmt.Errorf("failed to stat %s: %w", filePath, err)</span>
+        }
+
+        <span class="cov0" title="0">return FileInfo{
+                Name:    info.Name(),
+                Path:    filePath,
+                Size:    info.Size(),
+                ModTime: info.ModTime(),
+                IsDir:   info.IsDir(),
+        }, nil</span>
+}
+
+// Reader returns a reader for the file at the given path.
+func (s *SFTPStore) Reader(ctx context.Context, filePath string) (io.ReadCloser, error) <span class="cov0" title="0">{
+        if err := ctx.Err(); err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+
+        <span class="cov0" title="0">file, err := s.client.Open(filePath)
+        if err != nil </span><span class="cov0" title="0">{
+                if isNotFoundError(err) </span><span class="cov0" title="0">{
+                        return nil, ErrNotFound
+                }</span>
+                <span class="cov0" title="0">return nil, fmt.Errorf("failed to open %s: %w", filePath, err)</span>
+        }
+
+        <span class="cov0" title="0">return file, nil</span>
+}
+
+// Writer returns a writer for the file at the given path.
+func (s *SFTPStore) Writer(ctx context.Context, filePath string) (io.WriteCloser, error) <span class="cov0" title="0">{
+        if err := ctx.Err(); err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+
+        // Ensure the directory exists
+        <span class="cov0" title="0">dir := path.Dir(filePath)
+        if dir != "" &amp;&amp; dir != "." &amp;&amp; dir != "/" </span><span class="cov0" title="0">{
+                if err := s.client.MkdirAll(dir); err != nil </span><span class="cov0" title="0">{
+                        return nil, fmt.Errorf("failed to create directory %s: %w", dir, err)
+                }</span>
+        }
+
+        <span class="cov0" title="0">file, err := s.client.Create(filePath)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("failed to create %s: %w", filePath, err)
+        }</span>
+
+        <span class="cov0" title="0">return file, nil</span>
+}
+
+// Close closes the SFTP and SSH connections.
+func (s *SFTPStore) Close() error <span class="cov0" title="0">{
+        var errs []error
+
+        if s.client != nil </span><span class="cov0" title="0">{
+                if err := s.client.Close(); err != nil </span><span class="cov0" title="0">{
+                        errs = append(errs, fmt.Errorf("failed to close SFTP client: %w", err))
+                }</span>
+        }
+
+        <span class="cov0" title="0">if s.sshClient != nil </span><span class="cov0" title="0">{
+                if err := s.sshClient.Close(); err != nil </span><span class="cov0" title="0">{
+                        errs = append(errs, fmt.Errorf("failed to close SSH client: %w", err))
+                }</span>
+        }
+
+        <span class="cov0" title="0">if len(errs) &gt; 0 </span><span class="cov0" title="0">{
+                return fmt.Errorf("errors closing SFTP store: %v", errs)
+        }</span>
+        <span class="cov0" title="0">return nil</span>
+}
+
+// splitSFTPPattern splits a path pattern into a directory and a glob pattern.
+func splitSFTPPattern(pathPattern string) (dir, pattern string) <span class="cov0" title="0">{
+        // Find the first glob character
+        for i, c := range pathPattern </span><span class="cov0" title="0">{
+                if c == '*' || c == '?' || c == '[' </span><span class="cov0" title="0">{
+                        // Find the last separator before the glob
+                        lastSep := strings.LastIndex(pathPattern[:i], "/")
+                        if lastSep &gt;= 0 </span><span class="cov0" title="0">{
+                                return pathPattern[:lastSep], pathPattern[lastSep+1:]
+                        }</span>
+                        <span class="cov0" title="0">return ".", pathPattern</span>
+                }
+        }
+
+        // No glob characters
+        // Check if it looks like a directory
+        <span class="cov0" title="0">if strings.HasSuffix(pathPattern, "/") </span><span class="cov0" title="0">{
+                return strings.TrimSuffix(pathPattern, "/"), ""
+        }</span>
+
+        // Assume it's a directory to list
+        <span class="cov0" title="0">return pathPattern, ""</span>
+}
+
+// isNotFoundError checks if an error indicates a file not found.
+func isNotFoundError(err error) bool <span class="cov0" title="0">{
+        if err == nil </span><span class="cov0" title="0">{
+                return false
+        }</span>
+        <span class="cov0" title="0">errStr := err.Error()
+        return strings.Contains(errStr, "not exist") ||
+                strings.Contains(errStr, "no such file") ||
+                strings.Contains(errStr, "not found")</span>
+}
+
+</pre>
+
+      <pre
+        class="file"
+        id="file8"
+        style="display: none"
+      >// Package sync provides strategies for comparing files between storage backends.
+package sync
+
+import (
+        "context"
+        "path"
+        "strings"
+
+        "github.com/mavills/sftp-pgp-go/pkg/storage"
+)
+
+// Strategy defines the interface for file comparison strategies.
+type Strategy interface {
+        // ShouldTransfer returns true if the source file should be transferred.
+        // destInfo may be nil if the file doesn't exist at the destination.
+        ShouldTransfer(source, dest *storage.FileInfo) bool
+}
+
+// StrategyType represents the type of sync strategy.
+type StrategyType string
+
+const (
+        // StrategyFilenameOnly transfers if the file doesn't exist at destination.
+        StrategyFilenameOnly StrategyType = "filename_only"
+        // StrategyFilenameAndSize transfers if file doesn't exist or size differs.
+        StrategyFilenameAndSize StrategyType = "filename_and_size"
+        // StrategyFilenameAndMtime transfers if file doesn't exist or source is newer.
+        StrategyFilenameAndMtime StrategyType = "filename_and_mtime"
+        // StrategyAlways always transfers the file.
+        StrategyAlways StrategyType = "always"
+)
+
+// NewStrategy creates a new strategy based on the given type.
+func NewStrategy(strategyType StrategyType) Strategy <span class="cov8" title="1">{
+        switch strategyType </span>{
+        case StrategyFilenameAndSize:<span class="cov8" title="1">
+                return &amp;FilenameAndSizeStrategy{}</span>
+        case StrategyFilenameAndMtime:<span class="cov8" title="1">
+                return &amp;FilenameAndMtimeStrategy{}</span>
+        case StrategyAlways:<span class="cov8" title="1">
+                return &amp;AlwaysStrategy{}</span>
+        default:<span class="cov8" title="1">
+                return &amp;FilenameOnlyStrategy{}</span>
+        }
+}
+
+// FilenameOnlyStrategy transfers if the file doesn't exist at destination.
+type FilenameOnlyStrategy struct{}
+
+// ShouldTransfer returns true if dest is nil (file doesn't exist).
+func (s *FilenameOnlyStrategy) ShouldTransfer(source, dest *storage.FileInfo) bool <span class="cov8" title="1">{
+        return dest == nil
+}</span>
+
+// FilenameAndSizeStrategy transfers if file doesn't exist or size differs.
+type FilenameAndSizeStrategy struct{}
+
+// ShouldTransfer returns true if dest is nil or sizes differ.
+func (s *FilenameAndSizeStrategy) ShouldTransfer(source, dest *storage.FileInfo) bool <span class="cov8" title="1">{
+        if dest == nil </span><span class="cov8" title="1">{
+                return true
+        }</span>
+        <span class="cov8" title="1">return source.Size != dest.Size</span>
+}
+
+// FilenameAndMtimeStrategy transfers if file doesn't exist or source is newer.
+type FilenameAndMtimeStrategy struct{}
+
+// ShouldTransfer returns true if dest is nil or source is newer.
+func (s *FilenameAndMtimeStrategy) ShouldTransfer(source, dest *storage.FileInfo) bool <span class="cov8" title="1">{
+        if dest == nil </span><span class="cov8" title="1">{
+                return true
+        }</span>
+        <span class="cov8" title="1">return source.ModTime.After(dest.ModTime)</span>
+}
+
+// AlwaysStrategy always transfers the file.
+type AlwaysStrategy struct{}
+
+// ShouldTransfer always returns true.
+func (s *AlwaysStrategy) ShouldTransfer(source, dest *storage.FileInfo) bool <span class="cov8" title="1">{
+        return true
+}</span>
+
+// FileDiff represents a file that should be transferred.
+type FileDiff struct {
+        // Source is the source file info.
+        Source storage.FileInfo
+        // SourcePath is the full path on the source store.
+        SourcePath string
+        // DestPath is the target path on the destination store.
+        DestPath string
+}
+
+// Differ compares files between source and destination stores.
+type Differ struct {
+        strategy Strategy
+}
+
+// NewDiffer creates a new Differ with the given strategy.
+func NewDiffer(strategy Strategy) *Differ <span class="cov0" title="0">{
+        return &amp;Differ{strategy: strategy}
+}</span>
+
+// DiffConfig contains configuration for the Diff operation.
+type DiffConfig struct {
+        // SourceStore is the source storage backend.
+        SourceStore storage.Store
+        // DestStore is the destination storage backend.
+        DestStore storage.Store
+        // SourcePath is the path pattern to list on the source (may contain globs).
+        SourcePath string
+        // DestPrefix is the prefix for destination paths.
+        DestPrefix string
+        // StripSourcePrefix removes this prefix from source paths before adding to dest.
+        StripSourcePrefix string
+        // FileExtensionChange changes the file extension (e.g., from ".pgp" to "").
+        // This is useful when decrypting files.
+        FileExtensionChange *ExtensionChange
+}
+
+// ExtensionChange defines how to modify file extensions.
+type ExtensionChange struct {
+        // Remove is the extension to remove (e.g., ".pgp", ".gpg").
+        Remove string
+        // Add is the extension to add (e.g., ".csv").
+        Add string
+}
+
+// Diff compares source and destination and returns files that should be transferred.
+func (d *Differ) Diff(ctx context.Context, cfg DiffConfig) ([]FileDiff, error) <span class="cov0" title="0">{
+        // List source files
+        sourceFiles, err := cfg.SourceStore.List(ctx, cfg.SourcePath)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+
+        <span class="cov0" title="0">var diffs []FileDiff
+
+        for _, sourceFile := range sourceFiles </span><span class="cov0" title="0">{
+                // Calculate destination path
+                destPath := calculateDestPath(sourceFile.Path, cfg.StripSourcePrefix, cfg.DestPrefix, cfg.FileExtensionChange)
+
+                // Try to get destination file info
+                var destInfo *storage.FileInfo
+                destFileInfo, err := cfg.DestStore.Stat(ctx, destPath)
+                if err == nil </span><span class="cov0" title="0">{
+                        destInfo = &amp;destFileInfo
+                }</span> else<span class="cov0" title="0"> if err != storage.ErrNotFound </span><span class="cov0" title="0">{
+                        // Real error, not just file not found
+                        return nil, err
+                }</span>
+
+                // Check if we should transfer
+                <span class="cov0" title="0">if d.strategy.ShouldTransfer(&amp;sourceFile, destInfo) </span><span class="cov0" title="0">{
+                        diffs = append(diffs, FileDiff{
+                                Source:     sourceFile,
+                                SourcePath: sourceFile.Path,
+                                DestPath:   destPath,
+                        })
+                }</span>
+        }
+
+        <span class="cov0" title="0">return diffs, nil</span>
+}
+
+// calculateDestPath calculates the destination path for a source file.
+func calculateDestPath(sourcePath, stripPrefix, destPrefix string, extChange *ExtensionChange) string <span class="cov8" title="1">{
+        // Strip the source prefix if specified
+        relPath := sourcePath
+        if stripPrefix != "" </span><span class="cov8" title="1">{
+                relPath = strings.TrimPrefix(sourcePath, stripPrefix)
+                relPath = strings.TrimPrefix(relPath, "/")
+        }</span> else<span class="cov8" title="1"> {
+                // Just use the filename
+                relPath = path.Base(sourcePath)
+        }</span>
+
+        // Apply extension changes
+        <span class="cov8" title="1">if extChange != nil </span><span class="cov8" title="1">{
+                if extChange.Remove != "" &amp;&amp; strings.HasSuffix(relPath, extChange.Remove) </span><span class="cov8" title="1">{
+                        relPath = strings.TrimSuffix(relPath, extChange.Remove)
+                }</span>
+                <span class="cov8" title="1">if extChange.Add != "" </span><span class="cov8" title="1">{
+                        relPath = relPath + extChange.Add
+                }</span>
+        }
+
+        // Add destination prefix
+        <span class="cov8" title="1">if destPrefix != "" </span><span class="cov8" title="1">{
+                return path.Join(destPrefix, relPath)
+        }</span>
+        <span class="cov8" title="1">return relPath</span>
+}
+
+</pre>
+    </div>
+  </body>
+  <script>
+    (function () {
+      var files = document.getElementById("files");
+      var visible;
+      files.addEventListener("change", onChange, false);
+      function select(part) {
+        if (visible) visible.style.display = "none";
+        visible = document.getElementById(part);
+        if (!visible) return;
+        files.value = part;
+        visible.style.display = "block";
+        location.hash = part;
+      }
+      function onChange() {
+        select(files.value);
+        window.scrollTo(0, 0);
+      }
+      if (location.hash != "") {
+        select(location.hash.substr(1));
+      }
+      if (!visible) {
+        select("file0");
+      }
+    })();
+  </script>
+</html>
